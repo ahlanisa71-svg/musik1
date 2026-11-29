@@ -340,9 +340,10 @@ private fun NowPlayingArtwork(
 ) {
     val ctx = LocalContext.current
     val key = song.uri.toString()
+    val artKey = artwork?.toString().orEmpty()
     // Cover resolusi tinggi supaya tetap tajam (thumbnail kecil jadi pecah saat dibesarkan)
-    val hi by produceState<Bitmap?>(initialValue = null, key) {
-        value = loadHiResCover(ctx, key)
+    val hi by produceState<Bitmap?>(initialValue = null, key, artKey) {
+        value = loadHiResCover(ctx, key, artKey)
     }
     val sharp = hi
 
@@ -411,22 +412,63 @@ private fun CoverLayer(
     }
 }
 
-private suspend fun loadHiResCover(ctx: android.content.Context, uriStr: String): Bitmap? =
+private fun decodeSampled(bytes: ByteArray, maxSide: Int = 2400): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}
+
+/** Daftar alamat gambar dari yang paling besar ke yang aslinya (untuk cover online). */
+private fun hiResCandidates(url: String): List<String> {
+    val list = ArrayList<String>()
+    // Google (YouTube Music / ggpht): ukuran ada di akhir alamat, mis. =w120-h120-l90-rj
+    val g = Regex("=(w\\d+-h\\d+|s\\d+)[^/]*$")
+    if ((url.contains("googleusercontent.com") || url.contains("ggpht.com")) && g.containsMatchIn(url)) {
+        list += g.replace(url, "=w1200-h1200-l90-rj")
+    }
+    // YouTube (ytimg): coba maxresdefault dulu, lalu sddefault
+    val y = Regex("/(default|mqdefault|hqdefault|sddefault)(_live)?\\.(jpg|webp)")
+    if (url.contains("ytimg.com") && y.containsMatchIn(url)) {
+        list += y.replace(url) { "/maxresdefault${it.groupValues[2]}.${it.groupValues[3]}" }
+        list += y.replace(url) { "/sddefault${it.groupValues[2]}.${it.groupValues[3]}" }
+    }
+    list += url
+    return list.distinct()
+}
+
+private fun downloadBitmap(url: String): Bitmap? = try {
+    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+    c.connectTimeout = 8000
+    c.readTimeout = 10000
+    c.setRequestProperty("User-Agent", "Musix")
+    if (c.responseCode != 200) null else {
+        val bytes = c.inputStream.use { it.readBytes() }
+        decodeSampled(bytes)
+    }
+} catch (_: Throwable) { null }
+
+private suspend fun loadHiResCover(ctx: android.content.Context, uriStr: String, artUrl: String): Bitmap? =
     withContext(Dispatchers.IO) {
+        val online = artUrl.startsWith("http", ignoreCase = true) || uriStr.startsWith("http", ignoreCase = true)
+        if (online) {
+            if (!artUrl.startsWith("http", ignoreCase = true)) return@withContext null
+            for (u in hiResCandidates(artUrl)) {
+                val b = downloadBitmap(u)
+                // gambar pengganti kecil (mis. 120x90) dianggap tidak ada
+                if (b != null && maxOf(b.width, b.height) >= 200) return@withContext b
+            }
+            return@withContext null
+        }
         val uri = Uri.parse(uriStr)
         var bmp: Bitmap? = null
         val r = MediaMetadataRetriever()
         try {
             r.setDataSource(ctx, uri)
             val bytes = r.embeddedPicture
-            if (bytes != null) {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-            }
+            if (bytes != null) bmp = decodeSampled(bytes)
         } catch (_: Throwable) {
         } finally {
             try { r.release() } catch (_: Throwable) {}
