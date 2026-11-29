@@ -12,8 +12,8 @@ android {
         applicationId = "com.glassplayer.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "1.9.24"
+        versionCode = 34
+        versionName = "1.9.25"
         val repo = System.getenv("GITHUB_REPOSITORY") ?: "ahlanisa71-svg/musik1"
         buildConfigField("String", "UPDATE_REPO", "\"$repo\"")
     }
