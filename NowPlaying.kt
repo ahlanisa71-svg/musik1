@@ -8,6 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.util.Size
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -335,33 +340,73 @@ private fun NowPlayingArtwork(
 ) {
     val ctx = LocalContext.current
     val key = song.uri.toString()
-    // Cover resolusi tinggi supaya foto layar penuh tetap tajam (thumbnail kecil jadi pecah saat dibesarkan)
+    // Cover resolusi tinggi supaya tetap tajam (thumbnail kecil jadi pecah saat dibesarkan)
     val hi by produceState<Bitmap?>(initialValue = null, key) {
         value = loadHiResCover(ctx, key)
     }
     val sharp = hi
-    if (sharp != null) {
-        Image(
-            bitmap = sharp.asImageBitmap(),
-            contentDescription = "Sampul ${song.title}",
-            contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.High,
-            modifier = modifier,
-        )
-    } else if (artwork != null) {
-        AsyncImage(
-            model = artwork,
-            contentDescription = "Sampul ${song.title}",
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
-    } else {
+
+    if (sharp == null && artwork == null) {
         ArtImage(
             song = song,
             modifier = modifier,
             shape = RectangleShape,
             seed = song.title,
             iconSize = 120.dp,
+        )
+        return
+    }
+
+    Box(modifier) {
+        // Latar: salinan cover diperbesar, diburamkan, digelapkan (mengisi sisa layar)
+        Box(Modifier.fillMaxSize().blur(40.dp)) {
+            CoverLayer(sharp, artwork, song, ContentScale.Crop, Modifier.fillMaxSize())
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.40f)))
+
+        // Depan: cover utuh selebar layar, tidak dipotong dan tidak diperbesar berlebihan
+        CoverLayer(
+            sharp, artwork, song, ContentScale.FillWidth,
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.62f to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+private fun CoverLayer(
+    sharp: Bitmap?,
+    artwork: android.net.Uri?,
+    song: Song,
+    scale: ContentScale,
+    modifier: Modifier,
+) {
+    if (sharp != null) {
+        Image(
+            bitmap = sharp.asImageBitmap(),
+            contentDescription = "Sampul ${song.title}",
+            contentScale = scale,
+            filterQuality = FilterQuality.High,
+            modifier = modifier,
+        )
+    } else {
+        AsyncImage(
+            model = artwork,
+            contentDescription = "Sampul ${song.title}",
+            contentScale = scale,
+            modifier = modifier,
         )
     }
 }
