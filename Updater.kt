@@ -260,7 +260,12 @@ object Updater {
         val installed = pm.getPackageInfo(ctx.packageName, flags)
         val candidateSigners = candidate.signerCertificates()
         val installedSigners = installed.signerCertificates()
-        if (candidateSigners.isEmpty() || candidateSigners != installedSigners) {
+        // Beberapa HP (mis. Xiaomi) tidak membaca tanda tangan dari file APK yang belum dipasang,
+        // sehingga hasilnya kosong. Dalam kasus itu serahkan pemeriksaan ke Android saat memasang.
+        // Tolak hanya bila kedua tanda tangan terbaca dan tidak ada satu pun yang sama.
+        if (candidateSigners.isNotEmpty() && installedSigners.isNotEmpty() &&
+            candidateSigners.intersect(installedSigners).isEmpty()
+        ) {
             throw IOException("Tanda tangan APK berbeda. Pembaruan harus dibuat dengan kunci aplikasi yang sama.")
         }
     }
@@ -268,7 +273,9 @@ object Updater {
     @Suppress("DEPRECATION")
     private fun PackageInfo.signerCertificates(): Set<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()
+            val info = signingInfo
+            (info?.apkContentsSigners.orEmpty().toList() + info?.signingCertificateHistory.orEmpty().toList())
+                .map { it.toCharsString() }.toSet()
         } else {
             signatures.orEmpty().map { it.toCharsString() }.toSet()
         }
