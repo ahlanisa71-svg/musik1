@@ -1,6 +1,17 @@
 package com.glassplayer.app
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.util.Size
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -92,10 +103,11 @@ fun NowPlayingScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.02f),
-                            0.42f to Color.Black.copy(alpha = 0.06f),
-                            0.72f to Color.Black.copy(alpha = 0.52f),
-                            1f to Color.Black.copy(alpha = 0.78f),
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            0.18f to Color.Black.copy(alpha = 0.04f),
+                            0.55f to Color.Black.copy(alpha = 0.04f),
+                            0.78f to Color.Black.copy(alpha = 0.58f),
+                            1f to Color.Black.copy(alpha = 0.88f),
                         )
                     ),
             )
@@ -321,7 +333,22 @@ private fun NowPlayingArtwork(
     artwork: android.net.Uri?,
     modifier: Modifier,
 ) {
-    if (artwork != null) {
+    val ctx = LocalContext.current
+    val key = song.uri.toString()
+    // Cover resolusi tinggi supaya foto layar penuh tetap tajam (thumbnail kecil jadi pecah saat dibesarkan)
+    val hi by produceState<Bitmap?>(initialValue = null, key) {
+        value = loadHiResCover(ctx, key)
+    }
+    val sharp = hi
+    if (sharp != null) {
+        Image(
+            bitmap = sharp.asImageBitmap(),
+            contentDescription = "Sampul ${song.title}",
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.High,
+            modifier = modifier,
+        )
+    } else if (artwork != null) {
         AsyncImage(
             model = artwork,
             contentDescription = "Sampul ${song.title}",
@@ -338,6 +365,32 @@ private fun NowPlayingArtwork(
         )
     }
 }
+
+private suspend fun loadHiResCover(ctx: android.content.Context, uriStr: String): Bitmap? =
+    withContext(Dispatchers.IO) {
+        val uri = Uri.parse(uriStr)
+        var bmp: Bitmap? = null
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(ctx, uri)
+            val bytes = r.embeddedPicture
+            if (bytes != null) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            }
+        } catch (_: Throwable) {
+        } finally {
+            try { r.release() } catch (_: Throwable) {}
+        }
+        if (bmp == null && Build.VERSION.SDK_INT >= 29) {
+            try { bmp = ctx.contentResolver.loadThumbnail(uri, Size(1600, 1600), null) } catch (_: Throwable) {}
+        }
+        bmp
+    }
 
 @OptIn(UnstableApi::class)
 @Composable
