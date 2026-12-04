@@ -6,7 +6,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,20 +38,27 @@ class MainActivity : ComponentActivity() {
                 var revealed by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     delay(1600)
+                    // Tunggu daftar lagu selesai dimuat (maksimal 2 detik) supaya Beranda tidak tampil kosong dulu.
+                    withTimeoutOrNull(2000) {
+                        snapshotFlow { viewModel.allSongs.isNotEmpty() }.first { it }
+                    }
+                    delay(150)
                     revealed = true
                 }
-                if (!revealed) {
-                    SplashScreen()
-                } else {
-                    AppRoot(
-                        vm = viewModel,
-                        revealed = true,
-                        openUpdateChecker = openUpdateChecker.value,
-                        onUpdateCheckerOpened = {
-                            openUpdateChecker.value = false
-                            intent.removeExtra(EXTRA_OPEN_UPDATER)
-                        },
-                    )
+                Crossfade(targetState = revealed, animationSpec = tween(450), label = "splash") { ready ->
+                    if (!ready) {
+                        SplashScreen()
+                    } else {
+                        AppRoot(
+                            vm = viewModel,
+                            revealed = true,
+                            openUpdateChecker = openUpdateChecker.value,
+                            onUpdateCheckerOpened = {
+                                openUpdateChecker.value = false
+                                intent.removeExtra(EXTRA_OPEN_UPDATER)
+                            },
+                        )
+                    }
                 }
             }
         }

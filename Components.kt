@@ -2,7 +2,7 @@ package com.glassplayer.app.ui
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.launch
@@ -316,34 +316,22 @@ fun SongRow(
 fun MiniPlayer(vm: MusicViewModel, onClick: () -> Unit) {
     val song = vm.currentSong ?: return
     val currentItem by vm.currentItem.collectAsState()
-    var dismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(vm.isPlaying, vm.currentId) { if (vm.isPlaying) dismissed = false }
-    if (dismissed) return
+    // Hanya bergeser kiri/kanan untuk ganti lagu; tidak bisa ditarik ke atas/bawah.
     val dx = remember { Animatable(0f) }
-    val dy = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     Column(
         Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 translationX = dx.value
-                translationY = dy.value
-                alpha = 1f - (abs(dx.value) / 900f + dy.value / 500f).coerceIn(0f, 0.6f)
+                alpha = 1f - (abs(dx.value) / 900f).coerceIn(0f, 0.6f)
             }
             .pointerInput(Unit) {
-                detectDragGestures(
+                detectHorizontalDragGestures(
                     onDragEnd = {
                         scope.launch {
                             val x = dx.value
-                            val y = dy.value
                             when {
-                                y > 110f && y > abs(x) -> {
-                                    dy.animateTo(420f, tween(160))
-                                    vm.pauseIfPlaying()
-                                    dismissed = true
-                                    dx.snapTo(0f)
-                                    dy.snapTo(0f)
-                                }
                                 x < -140f -> {
                                     dx.animateTo(-640f, tween(140))
                                     vm.next()
@@ -356,25 +344,16 @@ fun MiniPlayer(vm: MusicViewModel, onClick: () -> Unit) {
                                     dx.snapTo(-640f)
                                     dx.animateTo(0f, tween(220))
                                 }
-                                else -> {
-                                    launch { dx.animateTo(0f, spring()) }
-                                    dy.animateTo(0f, spring())
-                                }
+                                else -> dx.animateTo(0f, spring())
                             }
                         }
                     },
                     onDragCancel = {
-                        scope.launch {
-                            launch { dx.animateTo(0f, spring()) }
-                            dy.animateTo(0f, spring())
-                        }
+                        scope.launch { dx.animateTo(0f, spring()) }
                     },
-                    onDrag = { change, amount ->
+                    onHorizontalDrag = { change, amount ->
                         change.consume()
-                        scope.launch {
-                            dx.snapTo(dx.value + amount.x)
-                            dy.snapTo((dy.value + amount.y).coerceAtLeast(0f))
-                        }
+                        scope.launch { dx.snapTo((dx.value + amount).coerceIn(-360f, 360f)) }
                     },
                 )
             }
