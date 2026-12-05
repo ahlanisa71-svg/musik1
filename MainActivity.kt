@@ -6,16 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,34 +30,23 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             GlassTheme {
-                // Splash memudar dulu sampai hilang, baru Beranda dibuat dan memudar masuk.
-                // Keduanya tidak pernah tampil bersamaan, supaya aman dan tidak patah.
-                var showApp by remember { mutableStateOf(false) }
-                val fade = remember { Animatable(1f) }
+                var revealed by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     delay(1600)
-                    // Tunggu daftar lagu selesai dimuat (maksimal 2 detik) supaya Beranda tidak tampil kosong dulu.
-                    withTimeoutOrNull(2000) {
-                        snapshotFlow { viewModel.allSongs.isNotEmpty() }.first { it }
-                    }
-                    fade.animateTo(0f, tween(250))
-                    showApp = true
-                    fade.animateTo(1f, tween(450))
+                    revealed = true
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
-                    if (!showApp) {
-                        SplashScreen()
-                    } else {
-                        AppRoot(
-                            vm = viewModel,
-                            revealed = true,
-                            openUpdateChecker = openUpdateChecker.value,
-                            onUpdateCheckerOpened = {
-                                openUpdateChecker.value = false
-                                intent.removeExtra(EXTRA_OPEN_UPDATER)
-                            },
-                        )
-                    }
+                if (!revealed) {
+                    SplashScreen()
+                } else {
+                    AppRoot(
+                        vm = viewModel,
+                        revealed = true,
+                        openUpdateChecker = openUpdateChecker.value,
+                        onUpdateCheckerOpened = {
+                            openUpdateChecker.value = false
+                            intent.removeExtra(EXTRA_OPEN_UPDATER)
+                        },
+                    )
                 }
             }
         }

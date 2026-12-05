@@ -261,7 +261,7 @@ fun HomeScreen(
                 }
                 if (menu) SongMenuDialog(s, fav, actions) { menu = false }
             }
-        } else if (all.isEmpty() && !vm.loading) {
+        } else if (all.isEmpty()) {
             item {
                 Text(
                     "Belum ada lagu. Tambahkan lewat Setelan → Pindai ulang musik.",

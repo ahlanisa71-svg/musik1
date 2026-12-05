@@ -286,12 +286,8 @@ fun DefaultBackdrop() {
             val imageModifier = Modifier
                 .fillMaxSize()
                 .then(if (AppTheme.backgroundBlurDp > 0f) Modifier.blur(AppTheme.backgroundBlurDp.dp) else Modifier)
-            val bgCtx = androidx.compose.ui.platform.LocalContext.current
             AsyncImage(
-                model = coil.request.ImageRequest.Builder(bgCtx)
-                    .data(imageUri)
-                    .crossfade(700)
-                    .build(),
+                model = imageUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = imageModifier,
