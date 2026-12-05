@@ -55,6 +55,44 @@ object YouTubeDownloader {
         }
     }
 
+    fun downloadedVideoId(fileName: String): String? =
+        Regex("""\[([A-Za-z0-9_-]{11})\]""").find(fileName)?.groupValues?.get(1)
+
+    fun downloadedArtworkFile(context: Context, videoId: String): File =
+        File(File(context.filesDir, "download-artwork"), "$videoId.jpg")
+
+    fun downloadArtwork(context: Context, videoId: String, thumbnailUrl: String? = null): File {
+        val artwork = downloadedArtworkFile(context, videoId)
+        if (artwork.isFile && artwork.length() > 0) return artwork
+
+        val url = thumbnailUrl ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", YouTubeStreamEngine.USER_AGENT)
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Artwork HTTP ${response.code}")
+            val bytes = response.body?.bytes() ?: throw IOException("Artwork kosong")
+            if (bytes.isEmpty()) throw IOException("Artwork kosong")
+
+            val directory = artwork.parentFile
+            if (directory != null && !directory.exists() && !directory.mkdirs()) {
+                throw IOException("Folder artwork tidak bisa dibuat.")
+            }
+            val temporary = File(artwork.parentFile, "$videoId.jpg.part")
+            temporary.outputStream().use { it.write(bytes) }
+            if (artwork.exists() && !artwork.delete()) {
+                temporary.delete()
+                throw IOException("Artwork lama tidak bisa diganti.")
+            }
+            if (!temporary.renameTo(artwork)) {
+                temporary.delete()
+                throw IOException("Artwork tidak bisa disimpan.")
+            }
+        }
+        return artwork
+    }
+
     fun downloadedAudioFiles(context: Context): List<File> {
         val dir = downloadDirectory(context)
         return dir.listFiles()?.filter {
@@ -179,6 +217,14 @@ object YouTubeDownloader {
             if (finalFile.exists()) finalFile.delete()
             if (!partFile.renameTo(finalFile)) {
                 throw IOException("Failed to finalize downloaded file")
+            }
+
+            if (!asVideo) {
+                try {
+                    downloadArtwork(context, videoId, resolved.thumbnailUrl)
+                } catch (e: IOException) {
+                    android.util.Log.w("YouTubeDownloader", "Gagal menyimpan artwork untuk $videoId.", e)
+                }
             }
 
             updateTask(videoId) { DownloadTaskState(videoId, safeTitle, 1f, isCompleted = true) }

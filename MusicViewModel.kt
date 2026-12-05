@@ -1052,20 +1052,38 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             .firstOrNull { it.id == id }
     }
 
-    private fun Song.toMediaItemModel(): MediaItemModel = MediaItemModel(
-        id = uri,
-        title = title,
-        artist = artist,
-        album = album,
-        durationMs = durationMs,
-        uri = Uri.parse(uri),
-        artworkUri = if (albumId > 0L) {
-            Uri.parse("content://media/external/audio/albumart/$albumId")
+    private fun Song.toMediaItemModel(): MediaItemModel {
+        val downloadedVideoId = if (
+            album.equals("MusixDownloads", ignoreCase = true) ||
+            folder.equals("MusixDownloads", ignoreCase = true)
+        ) {
+            YouTubeDownloader.downloadedVideoId(Uri.decode(Uri.parse(uri).lastPathSegment.orEmpty()))
         } else {
-            Uri.parse(uri)
-        },
-        mediaType = MediaType.LOCAL_AUDIO,
-    )
+            null
+        }
+        val artworkUri = when {
+            albumId > 0L -> Uri.parse("content://media/external/audio/albumart/$albumId")
+            downloadedVideoId != null -> {
+                val localArtwork = YouTubeDownloader.downloadedArtworkFile(appCtx, downloadedVideoId)
+                if (localArtwork.isFile) {
+                    Uri.fromFile(localArtwork)
+                } else {
+                    Uri.parse("https://i.ytimg.com/vi/$downloadedVideoId/hqdefault.jpg")
+                }
+            }
+            else -> Uri.parse(uri)
+        }
+        return MediaItemModel(
+            id = uri,
+            title = title,
+            artist = artist,
+            album = album,
+            durationMs = durationMs,
+            uri = Uri.parse(uri),
+            artworkUri = artworkUri,
+            mediaType = MediaType.LOCAL_AUDIO,
+        )
+    }
 
     override fun onCleared() {
         sleepJob?.cancel()

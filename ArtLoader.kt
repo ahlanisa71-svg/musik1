@@ -8,8 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.util.LruCache
 import android.util.Size
+import com.glassplayer.app.download.YouTubeDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** Memuat cover album (dari MediaStore atau tag ID3 yang tertanam di file). */
 object ArtLoader {
@@ -27,9 +29,29 @@ object ArtLoader {
         val uri = Uri.parse(song.uri)
         var bmp: Bitmap? = null
 
+        if (song.album.equals("MusixDownloads", ignoreCase = true) ||
+            song.folder.equals("MusixDownloads", ignoreCase = true)
+        ) {
+            val fileName = Uri.decode(uri.lastPathSegment.orEmpty())
+            val videoId = YouTubeDownloader.downloadedVideoId(fileName)
+            if (videoId != null) {
+                val artwork = try {
+                    YouTubeDownloader.downloadArtwork(ctx, videoId)
+                } catch (e: IOException) {
+                    android.util.Log.w("ArtLoader", "Gagal memuat artwork unduhan $videoId.", e)
+                    null
+                }
+                if (artwork != null && artwork.isFile) {
+                    bmp = decode(artwork.readBytes())
+                }
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= 29) {
             try {
-                bmp = ctx.contentResolver.loadThumbnail(uri, Size(480, 480), null)
+                if (bmp == null) {
+                    bmp = ctx.contentResolver.loadThumbnail(uri, Size(480, 480), null)
+                }
             } catch (_: Exception) {
             }
         }
