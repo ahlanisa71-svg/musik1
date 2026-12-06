@@ -301,20 +301,32 @@ fun NowPlayingScreen(
                         Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .clickable { vm.togglePlay() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = "Putar / Jeda",
-                            tint = Color(0xFF0F0F0C),
-                            modifier = Modifier.size(38.dp),
-                        )
+                    val streamLoading = rememberStreamLoadingNp(vm)
+                    Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable { vm.togglePlay() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "Putar / Jeda",
+                                tint = Color(0xFF0F0F0C),
+                                modifier = Modifier.size(38.dp),
+                            )
+                        }
+                        // Cincin cahaya berputar: lagu sedang memuat (sinyal lemah / menunggu data).
+                        if (streamLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(78.dp),
+                                color = Color(0xFFE3A93A),
+                                trackColor = Color.White.copy(alpha = 0.18f),
+                                strokeWidth = 3.dp,
+                            )
+                        }
                     }
 
                     IconButton(onClick = { vm.next() }, modifier = Modifier.size(52.dp)) {
@@ -506,4 +518,20 @@ private fun ExoVideoSurface(
         },
         modifier = modifier,
     )
+}
+
+/** true saat lagu diminta diputar tetapi masih memuat / menunggu data (mis. sinyal lemah). */
+@Composable
+private fun rememberStreamLoadingNp(vm: MusicViewModel): Boolean {
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(vm) {
+        while (true) {
+            val p = vm.getPlayer()
+            loading = p != null && p.playWhenReady && p.playerError == null &&
+                (p.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
+                    (p.playbackState == androidx.media3.common.Player.STATE_IDLE && p.mediaItemCount > 0))
+            kotlinx.coroutines.delay(200)
+        }
+    }
+    return loading
 }
