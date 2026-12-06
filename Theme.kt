@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -98,6 +99,8 @@ object AppTheme {
         private set
     var backgroundImageUri by androidx.compose.runtime.mutableStateOf<String?>(null)
         private set
+    /** true setelah foto latar selesai dimuat (atau gagal), dipakai splash untuk menunggu. */
+    var backgroundLoaded by androidx.compose.runtime.mutableStateOf(false)
     var backgroundBlurDp by androidx.compose.runtime.mutableFloatStateOf(8f)
         private set
     val palette: Palette get() = paletteAt(index)
@@ -158,6 +161,7 @@ object AppTheme {
     }
 
     fun setBackgroundImage(ctx: android.content.Context, uri: String?) {
+        backgroundLoaded = false
         backgroundImageUri = uri
         com.glassplayer.app.data.Store(ctx.applicationContext).backgroundImageUri = uri.orEmpty()
     }
@@ -283,16 +287,24 @@ fun DefaultBackdrop() {
         )
         val imageUri = AppTheme.backgroundImageUri
         if (!imageUri.isNullOrBlank() && !AppTheme.pureBlackActive) {
+            val bgAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (AppTheme.backgroundLoaded) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(700),
+                label = "bgAlpha",
+            )
             val imageModifier = Modifier
                 .fillMaxSize()
                 .then(if (AppTheme.backgroundBlurDp > 0f) Modifier.blur(AppTheme.backgroundBlurDp.dp) else Modifier)
+                .graphicsLayer { alpha = bgAlpha }
             AsyncImage(
                 model = imageUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = imageModifier,
+                onSuccess = { AppTheme.backgroundLoaded = true },
+                onError = { AppTheme.backgroundLoaded = true },
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f * bgAlpha)))
         }
     }
 }
