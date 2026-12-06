@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
@@ -69,7 +70,18 @@ fun HomeScreen(
     val newest = remember(all) { vm.listFor(DetailKey.Newest) }
     val recent = remember(recents, all) { vm.songsOf(recents) }
     val mid = remember(all) { vm.listFor(DetailKey.Mix("mid")) }
-    val popular = remember(all, vm.playCountsVersion) { vm.popular(8) }
+    // Daftar lagu: 0 = Terbaru, 1 = A-Z, 2 = Terpopuler. Ketuk tombol di kanan judul untuk berganti.
+    var sortMode by remember { mutableStateOf(0) }
+    val sortLabels = listOf("Terbaru", "A–Z", "Terpopuler")
+    val popular = remember(all, sortMode, vm.playCountsVersion) {
+        val sorted = when (sortMode) {
+            0 -> newest
+            1 -> all.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            else -> vm.popular(all.size)
+        }
+        // Lagu 30 atau kurang: tampilkan semuanya. Lebih dari itu: 30 teratas.
+        if (sorted.size <= 30) sorted else sorted.take(30)
+    }
 
     val slides = remember(all, favs, newest, mid) {
         listOf(
@@ -88,11 +100,22 @@ fun HomeScreen(
         ).filter { it.songs.isNotEmpty() }
     }
 
+    // Animasi masuk beranda: tiap bagian turun dari atas sambil memudar, berurutan dari atas ke bawah.
+    @Composable
+    fun Modifier.dropIn(order: Int): Modifier {
+        val p by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (AppTheme.splashGone) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(520, delayMillis = order * 110),
+            label = "dropIn",
+        )
+        return this.graphicsLayer { alpha = p; translationY = -48f * (1f - p) }
+    }
+
     LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 230.dp)) {
         // Bilah atas: tidak diubah (menu, "Play Musix", ikon musik)
         item {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+                Modifier.dropIn(0).padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassIconButton(Icons.Rounded.Menu, "Menu", onOpenDrawer)
@@ -103,7 +126,7 @@ fun HomeScreen(
         }
         // Judul
         item {
-            Column(Modifier.padding(start = 22.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+            Column(Modifier.dropIn(1).padding(start = 22.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
                 Text("Nikmati musik", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp)
                 Text(
                     "favoritmu",
@@ -125,7 +148,7 @@ fun HomeScreen(
                     pager.animateScrollToPage((pager.currentPage + 1) % slides.size)
                 }
             }
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(220.dp)) {
+            Box(Modifier.dropIn(2).padding(horizontal = 16.dp).fillMaxWidth().height(220.dp)) {
                 HorizontalPager(pager, Modifier.fillMaxSize()) { p ->
                     val s = slides[p]
                     val art = s.songs.firstOrNull { it.uri.isNotEmpty() }?.let { s.songs[kotlin.math.abs(s.title.hashCode()) % s.songs.size] }
@@ -180,9 +203,10 @@ fun HomeScreen(
         }
         // Untuk Kamu
         if (mixes.isNotEmpty()) {
-            item { SectionHead("Untuk Kamu", "Lihat semua") { onTab(2) } }
+            item { Box(Modifier.dropIn(3)) { SectionHead("Untuk Kamu", "Lihat semua") { onTab(2) } } }
             item {
                 LazyRow(
+                    modifier = Modifier.dropIn(4),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -228,12 +252,12 @@ fun HomeScreen(
         }
         // Lagu Populer
         if (popular.isNotEmpty()) {
-            item { SectionHead("Lagu Populer", "Lihat semua") { onDetail(DetailKey.All) } }
+            item { Box(Modifier.dropIn(5)) { SectionHead("Daftar Lagu", sortLabels[sortMode]) { sortMode = (sortMode + 1) % sortLabels.size } } }
             itemsIndexed(popular, key = { _, s -> "pop:" + s.uri }) { i, s ->
                 var menu by remember { mutableStateOf(false) }
                 val fav = s.uri in favSet
                 val current = vm.currentId == s.uri
-                Column(Modifier.clickable { vm.playList(popular, i) }) {
+                Column(Modifier.dropIn(6 + minOf(i, 4)).clickable { vm.playList(popular, i) }) {
                     Row(
                         Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

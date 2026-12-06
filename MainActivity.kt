@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
                         }.first { it }
                     }
                     splashDone = true
+                    AppTheme.splashGone = true
                     splashAlpha.animateTo(0f, tween(450))
                 }
                 Box(Modifier.fillMaxSize()) {

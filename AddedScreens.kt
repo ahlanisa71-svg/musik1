@@ -310,32 +310,34 @@ fun RadioMoodScreen(vm: MusicViewModel) {
 
 @Composable
 private fun RadioDisplayHeader(title: String, vm: MusicViewModel) {
-    val icons = listOf(
-        Icons.AutoMirrored.Rounded.ViewList,
-        Icons.Rounded.ViewAgenda,
-        Icons.Rounded.GridView,
+    // Satu tombol: tiap ketuk berganti Petak -> Ringkas -> Detail -> Petak ...
+    val order = listOf(2, 1, 0)
+    val icons = mapOf(
+        0 to Icons.AutoMirrored.Rounded.ViewList,
+        1 to Icons.Rounded.ViewAgenda,
+        2 to Icons.Rounded.GridView,
     )
-    val labels = listOf("Detail", "Ringkas", "Petak")
+    val labels = mapOf(0 to "Detail", 1 to "Ringkas", 2 to "Petak")
+    val current = vm.radioLayout.coerceIn(0, 2)
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text("RADIO ONLINE", color = Accent, fontSize = 10.sp, letterSpacing = 1.5.sp)
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        icons.forEachIndexed { index, icon ->
-            val selected = vm.radioLayout == index
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { vm.updateRadioLayout(index) }
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(icon, contentDescription = labels[index], tint = if (selected) Accent else SubText)
-                Text(labels[index], color = if (selected) Accent else SubText, fontSize = 9.sp)
-            }
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .clickable { vm.updateRadioLayout(order[(order.indexOf(current) + 1) % order.size]) }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icons.getValue(current), contentDescription = labels.getValue(current), tint = Accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(labels.getValue(current), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
