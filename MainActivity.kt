@@ -6,7 +6,19 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import com.glassplayer.app.ui.AppTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,23 +42,44 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             GlassTheme {
-                var revealed by remember { mutableStateOf(false) }
+                // Aplikasi dibuat langsung di bawah splash, jadi lagu dan foto latar sudah siap
+                // saat splash memudar. Splash tidak membungkus aplikasi, hanya menutupinya.
+                var splashDone by remember { mutableStateOf(false) }
+                val splashAlpha = remember { Animatable(1f) }
                 LaunchedEffect(Unit) {
                     delay(1600)
-                    revealed = true
+                    withTimeoutOrNull(2500) {
+                        snapshotFlow {
+                            viewModel.allSongs.isNotEmpty() &&
+                                (AppTheme.backgroundImageUri.isNullOrBlank() || AppTheme.pureBlackActive || AppTheme.backgroundLoaded)
+                        }.first { it }
+                    }
+                    splashDone = true
+                    AppTheme.splashGone = true
+                    splashAlpha.animateTo(0f, tween(450))
                 }
-                if (!revealed) {
-                    SplashScreen()
-                } else {
+                Box(Modifier.fillMaxSize()) {
                     AppRoot(
                         vm = viewModel,
-                        revealed = true,
+                        revealed = splashDone,
                         openUpdateChecker = openUpdateChecker.value,
                         onUpdateCheckerOpened = {
                             openUpdateChecker.value = false
                             intent.removeExtra(EXTRA_OPEN_UPDATER)
                         },
                     )
+                    if (splashAlpha.value > 0f) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = splashAlpha.value }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {},
+                                ),
+                        ) { SplashScreen() }
+                    }
                 }
             }
         }

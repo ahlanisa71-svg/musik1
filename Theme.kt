@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -98,6 +99,12 @@ object AppTheme {
         private set
     var backgroundImageUri by androidx.compose.runtime.mutableStateOf<String?>(null)
         private set
+    /** true setelah foto latar selesai dimuat (atau gagal), dipakai splash untuk menunggu. */
+    var backgroundLoaded by androidx.compose.runtime.mutableStateOf(false)
+    /** true bila foto latar gagal dimuat: baru saat itu gradasi tema dipakai. */
+    var backgroundFailed by androidx.compose.runtime.mutableStateOf(false)
+    /** true setelah splash selesai; dipakai beranda untuk memulai animasi masuk. */
+    var splashGone by androidx.compose.runtime.mutableStateOf(false)
     var backgroundBlurDp by androidx.compose.runtime.mutableFloatStateOf(8f)
         private set
     val palette: Palette get() = paletteAt(index)
@@ -158,6 +165,8 @@ object AppTheme {
     }
 
     fun setBackgroundImage(ctx: android.content.Context, uri: String?) {
+        backgroundLoaded = false
+        backgroundFailed = false
         backgroundImageUri = uri
         com.glassplayer.app.data.Store(ctx.applicationContext).backgroundImageUri = uri.orEmpty()
     }
@@ -256,13 +265,15 @@ fun Modifier.glass(
 /** Isi latar bawaan: gradasi + gumpalan cahaya warna-warni agar efek buram terlihat jelas. */
 @Composable
 fun DefaultBackdrop() {
+    // Bila ada foto latar, jangan tampilkan gradasi biru dulu: dasar hitam, lalu foto memudar masuk.
+    val hasPhoto = !AppTheme.backgroundImageUri.isNullOrBlank() && !AppTheme.pureBlackActive && !AppTheme.backgroundFailed
     Box(
         Modifier.fillMaxSize(),
     ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(AppTheme.brush())
+                .background(if (hasPhoto) Brush.verticalGradient(listOf(Color.Black, Color.Black)) else AppTheme.brush())
                 .drawBehind {
                     fun blob(cx: Float, cy: Float, r: Float, c: Color) {
                         val center = Offset(size.width * cx, size.height * cy)
@@ -273,7 +284,7 @@ fun DefaultBackdrop() {
                             center = center,
                         )
                     }
-                    if (AppTheme.pureBlackActive) return@drawBehind
+                    if (AppTheme.pureBlackActive || hasPhoto) return@drawBehind
                     val b = AppTheme.palette.blobs
                     blob(0.92f, 0.16f, 0.75f, b[0])
                     blob(0.04f, 0.38f, 0.65f, b[1])
@@ -283,16 +294,24 @@ fun DefaultBackdrop() {
         )
         val imageUri = AppTheme.backgroundImageUri
         if (!imageUri.isNullOrBlank() && !AppTheme.pureBlackActive) {
+            val bgAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (AppTheme.backgroundLoaded) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(350),
+                label = "bgAlpha",
+            )
             val imageModifier = Modifier
                 .fillMaxSize()
                 .then(if (AppTheme.backgroundBlurDp > 0f) Modifier.blur(AppTheme.backgroundBlurDp.dp) else Modifier)
+                .graphicsLayer { alpha = bgAlpha }
             AsyncImage(
                 model = imageUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = imageModifier,
+                onSuccess = { AppTheme.backgroundLoaded = true },
+                onError = { AppTheme.backgroundFailed = true; AppTheme.backgroundLoaded = true },
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f * bgAlpha)))
         }
     }
 }

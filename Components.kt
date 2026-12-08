@@ -379,8 +379,19 @@ fun MiniPlayer(vm: MusicViewModel, onClick: () -> Unit) {
                 Text(song.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song.artist, color = SubText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = vm::togglePlay) {
-                Icon(if (vm.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/Jeda", tint = Color.White, modifier = Modifier.size(30.dp))
+            val streamLoading = rememberStreamLoadingMini(vm)
+            Box(contentAlignment = Alignment.Center) {
+                IconButton(onClick = vm::togglePlay) {
+                    Icon(if (vm.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/Jeda", tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+                if (streamLoading) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(42.dp),
+                        color = Color(0xFFE3A93A),
+                        trackColor = Color.White.copy(alpha = 0.15f),
+                        strokeWidth = 2.5.dp,
+                    )
+                }
             }
             IconButton(onClick = vm::next) {
                 Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Color.White, modifier = Modifier.size(26.dp))
@@ -503,4 +514,20 @@ fun MusixDialog(
             }
         }
     }
+}
+
+/** true saat lagu diminta diputar tetapi masih memuat / menunggu data (mis. sinyal lemah). */
+@Composable
+private fun rememberStreamLoadingMini(vm: MusicViewModel): Boolean {
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(vm) {
+        while (true) {
+            val p = vm.getPlayer()
+            loading = p != null && p.playWhenReady && p.playerError == null &&
+                (p.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
+                    (p.playbackState == androidx.media3.common.Player.STATE_IDLE && p.mediaItemCount > 0))
+            kotlinx.coroutines.delay(200)
+        }
+    }
+    return loading
 }

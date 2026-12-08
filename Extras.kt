@@ -212,51 +212,86 @@ fun ThemePage(onBack: () -> Unit) {
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                // Panel latar: dasar gelap pekat supaya teks terbaca di atas foto apa pun.
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .padding(16.dp),
+                        .background(Color(0xE6101014))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                 ) {
-                    Text("Kustomisasi latar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(12.dp))
-                    ThemeColorChoices("Warna atas gradasi", AppTheme.customGradientTop) { color ->
+                    Text("Latar", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                    Spacer(Modifier.height(14.dp))
+                    ThemeColorChoices("Warna atas", AppTheme.customGradientTop) { color ->
                         AppTheme.setCustomGradient(ctx, color, AppTheme.customGradientBottom)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    ThemeColorChoices("Warna bawah gradasi", AppTheme.customGradientBottom) { color ->
+                    Spacer(Modifier.height(12.dp))
+                    ThemeColorChoices("Warna bawah", AppTheme.customGradientBottom) { color ->
                         AppTheme.setCustomGradient(ctx, AppTheme.customGradientTop, color)
                     }
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                    Spacer(Modifier.height(16.dp))
+                    Text("Foto latar", color = SubText, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) {
-                        Icon(Icons.Rounded.PhotoLibrary, null, tint = Accent)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Pilih foto dari galeri", color = Accent)
-                    }
-                    if (AppTheme.backgroundImageUri != null) {
-                        TextButton(onClick = { AppTheme.setBackgroundImage(ctx, null) }) {
-                            Text("Hapus foto latar", color = SubText)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(Accent)
+                                .clickable { imagePicker.launch(arrayOf("image/*")) }
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Pilih foto", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text("Blur foto", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        listOf(0f to "Mati", 4f to "Ringan", 8f to "Sedang", 16f to "Kuat").forEach { (blur, label) ->
+                        if (AppTheme.backgroundImageUri != null) {
                             Text(
-                                label,
-                                color = if (AppTheme.backgroundBlurDp == blur) Color.Black else Color.White,
-                                fontSize = 12.sp,
+                                "Hapus",
+                                color = Color.White,
+                                fontSize = 13.sp,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(if (AppTheme.backgroundBlurDp == blur) Accent else Color.White.copy(alpha = 0.12f))
-                                    .clickable { AppTheme.setBackgroundBlur(ctx, blur) }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                    .clickable { AppTheme.setBackgroundImage(ctx, null) }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
                             )
                         }
                     }
-                    if (Build.VERSION.SDK_INT < 31) {
-                        Text("Efek blur foto memerlukan Android 12 atau lebih baru.", color = SubText, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                    if (AppTheme.backgroundImageUri != null) {
+                        Spacer(Modifier.height(16.dp))
+                        Text("Blur foto", color = SubText, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .padding(3.dp),
+                        ) {
+                            listOf(0f to "Mati", 4f to "Ringan", 8f to "Sedang", 16f to "Kuat").forEach { (blur, label) ->
+                                val on = AppTheme.backgroundBlurDp == blur
+                                Text(
+                                    label,
+                                    color = if (on) Color.Black else Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(if (on) Accent else Color.Transparent)
+                                        .clickable { AppTheme.setBackgroundBlur(ctx, blur) }
+                                        .padding(vertical = 8.dp),
+                                )
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT < 31) {
+                            Text("Blur foto memerlukan Android 12 atau lebih baru.", color = SubText, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                        }
                     }
                 }
             }
@@ -268,25 +303,23 @@ fun ThemePage(onBack: () -> Unit) {
 private fun ThemeColorChoices(label: String, selected: Int, onSelect: (Int) -> Unit) {
     Column {
         Text(label, color = SubText, fontSize = 12.sp)
-        CustomThemeColors.chunked(6).forEach { colors ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                colors.forEach { color ->
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color(color))
-                            .border(
-                                if (color == selected) 2.dp else 1.dp,
-                                if (color == selected) Color.White else Color.White.copy(alpha = 0.35f),
-                                CircleShape,
-                            )
-                            .clickable { onSelect(color) },
-                    )
-                }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(CustomThemeColors) { color ->
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(color))
+                        .border(
+                            if (color == selected) 2.dp else 1.dp,
+                            if (color == selected) Color.White else Color.White.copy(alpha = 0.3f),
+                            CircleShape,
+                        )
+                        .clickable { onSelect(color) },
+                )
             }
         }
     }
