@@ -185,16 +185,19 @@ object YouTubeStreamEngine {
                 !it.isVideoOnly && !it.content.isNullOrEmpty() && it.height <= 1080
             }
             val mp4Videos = muxedVideos.filter { it.format?.suffix.equals("mp4", ignoreCase = true) }
-            val videoCandidates = mp4Videos.ifEmpty { muxedVideos }
-            val bestMuxedVideo = videoCandidates.maxByOrNull { it.height }
-            val videoOnlyStreams = info.videoOnlyStreams.filter {
-                !it.content.isNullOrEmpty() && it.height <= 1080
-            }
-            val mp4VideoOnlyStreams = videoOnlyStreams.filter {
-                it.format?.suffix.equals("mp4", ignoreCase = true)
-            }
-            val bestVideoOnly = mp4VideoOnlyStreams.ifEmpty { videoOnlyStreams }
+            val bestMuxedVideo = mp4Videos
+                .filter { it.codec?.startsWith("avc1", ignoreCase = true) == true }
                 .maxByOrNull { it.height }
+                ?: mp4Videos.maxByOrNull { it.height }
+            val videoOnlyStreams = info.videoOnlyStreams.filter {
+                !it.content.isNullOrEmpty() &&
+                    it.height <= 1080 &&
+                    it.format?.suffix.equals("mp4", ignoreCase = true)
+            }
+            val bestVideoOnly = videoOnlyStreams
+                .filter { it.codec?.startsWith("avc1", ignoreCase = true) == true }
+                .maxByOrNull { it.height }
+                ?: videoOnlyStreams.maxByOrNull { it.height }
             val bestVideo = bestMuxedVideo ?: bestVideoOnly
 
             val thumb = info.thumbnails.maxByOrNull { it.width * it.height }?.url

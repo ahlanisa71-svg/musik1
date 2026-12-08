@@ -60,11 +60,13 @@ object LyricsEngine {
             val lrcLibJob = async { fetchLrcLib(cleanTitle, cleanArtist, durationMs) }
             val netEaseJob = async { fetchNetEase(cleanTitle, cleanArtist, durationMs) }
             val kuGouJob = async { fetchKuGou(cleanTitle, cleanArtist, durationMs) }
+            val lyricsOvhJob = async { fetchLyricsOvh(cleanTitle, cleanArtist) }
 
             val candidates = listOfNotNull(
                 lrcLibJob.await(),
                 netEaseJob.await(),
-                kuGouJob.await()
+                kuGouJob.await(),
+                lyricsOvhJob.await(),
             )
 
             candidates.maxByOrNull { doc ->
@@ -80,6 +82,24 @@ object LyricsEngine {
             cache[cacheKey] = result
         }
         result
+    }
+
+    private fun fetchLyricsOvh(title: String, artist: String): LyricsDocument? {
+        if (artist.isBlank()) return null
+        val artistPath = URLEncoder.encode(artist, "UTF-8").replace("+", "%20")
+        val titlePath = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+        val body = httpGet("https://api.lyrics.ovh/v1/$artistPath/$titlePath") ?: return null
+        val rawLyrics = runCatching {
+            JSONObject(body).optString("lyrics").takeIf { it.isNotBlank() }
+        }.getOrNull() ?: return null
+        val lines = rawLyrics.lineSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .map { LyricLine(null, it) }
+            .toList()
+        return lines.takeIf { it.isNotEmpty() }?.let {
+            LyricsDocument(it, synced = false, source = "Lyrics.ovh")
+        }
     }
 
     private fun cleanSongTitle(title: String): String {

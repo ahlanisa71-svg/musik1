@@ -980,7 +980,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             try {
-                if (videoMode) YouTubeStreamEngine.resolve(videoId)
+                val resolved = if (videoMode) {
+                    YouTubeStreamEngine.resolve(videoId, forceRefresh = true)
+                } else {
+                    null
+                }
+                if (videoMode && resolved?.videoUrl == null) {
+                    throw IllegalStateException("Stream video MP4 tidak tersedia untuk lagu ini.")
+                }
                 if (generation != playbackRequestGeneration || controller !== mc) return@launch
 
                 val idx = mc.currentMediaItemIndex

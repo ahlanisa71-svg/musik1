@@ -123,7 +123,7 @@ fun NowPlayingScreen(
                 ExoVideoSurface(
                     player = player,
                     modifier = Modifier.fillMaxSize(),
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                 )
                 IconButton(
                     onClick = { isFullScreenLandscape = false },
@@ -186,7 +186,15 @@ fun NowPlayingScreen(
                                 ExoVideoSurface(
                                     player = player,
                                     modifier = Modifier.fillMaxSize(),
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                                 )
+                                player?.playerError?.let { error ->
+                                    Text(
+                                        text = "Video gagal diputar: ${error.message ?: "stream tidak didukung"}",
+                                        color = Color.White,
+                                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                                    )
+                                }
                                 IconButton(
                                     onClick = { isFullScreenLandscape = true },
                                     modifier = Modifier
@@ -490,6 +498,7 @@ private fun ExoVideoSurface(
         factory = { ctx ->
             PlayerView(ctx).apply {
                 useController = false
+                useArtwork = false
                 this.resizeMode = resizeMode
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
