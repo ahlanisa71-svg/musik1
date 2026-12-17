@@ -123,6 +123,15 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        // Pasang equalizer ke sesi audio pemutar. Tanpa ini, pengaturan equalizer tidak berpengaruh.
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                com.glassplayer.app.data.AudioFx.attach(audioSessionId)
+            }
+        })
+        com.glassplayer.app.data.AudioFx.load(applicationContext)
+        com.glassplayer.app.data.AudioFx.attach(player.audioSessionId)
+
         mediaSession = MediaSession.Builder(this, player).build()
     }
 
@@ -131,6 +140,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        com.glassplayer.app.data.AudioFx.release()
         mediaSession?.run {
             player.release()
             release()
