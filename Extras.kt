@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -92,16 +93,27 @@ fun EqualizerPage(onBack: () -> Unit) {
                     color = SubText, fontSize = 13.sp,
                 )
             }
+            // ---- Preset bawaan aplikasi ----
+            Text("Preset", color = SubText, fontSize = 12.sp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AudioFx.builtinPresets.map { it.first }) { name ->
+                    EqChip(name, AudioFx.activePreset == name) { AudioFx.useBuiltin(name) }
+                }
+            }
+            // ---- Preset bawaan perangkat (bila ada) ----
             if (AudioFx.presets.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(AudioFx.presets.indices.toList()) { i ->
-                        Box(
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.18f))
-                                .clickable { AudioFx.usePreset(i) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) { Text(AudioFx.presets[i], color = Color.White, fontSize = 13.sp) }
+                        EqChip(AudioFx.presets[i], AudioFx.activePreset == AudioFx.presets[i]) { AudioFx.usePreset(i) }
+                    }
+                }
+            }
+            // ---- Preset buatan sendiri ----
+            if (AudioFx.customPresets.isNotEmpty()) {
+                Text("Preset saya (tekan lama untuk menghapus)", color = SubText, fontSize = 12.sp)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AudioFx.customPresets.map { it.first }) { name ->
+                        EqChip(name, AudioFx.activePreset == name, onLongClick = { AudioFx.deleteCustom(name) }) { AudioFx.useCustom(name) }
                     }
                 }
             }
@@ -138,8 +150,50 @@ fun EqualizerPage(onBack: () -> Unit) {
                 )
                 Text("${AudioFx.bassStrength / 10}%", color = SubText, fontSize = 12.sp)
             }
-            GlassButton("Setel ulang", onClick = { AudioFx.reset() })
+            var showSave by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton("Simpan preset", onClick = { showSave = true })
+                GlassButton("Setel ulang", onClick = { AudioFx.reset() })
+            }
+            if (showSave) {
+                var name by remember { mutableStateOf("") }
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showSave = false },
+                    title = { Text("Simpan sebagai preset") },
+                    text = {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it.take(24) },
+                            singleLine = true,
+                            label = { Text("Nama preset") },
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            AudioFx.saveCustom(name)
+                            showSave = false
+                        }) { Text("Simpan") }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { showSave = false }) { Text("Batal") }
+                    },
+                )
+            }
         }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun EqChip(text: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (selected) Accent else Color.White.copy(alpha = 0.18f))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(text, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
