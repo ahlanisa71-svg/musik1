@@ -169,7 +169,8 @@ object AudioFx {
 
     /** Menyesuaikan kurva 5 titik ke jumlah pita perangkat (interpolasi pada skala frekuensi log). */
     private fun curveFor(db: List<Float>): List<Int> = List(bandCount) { i ->
-        val hz = (freqs.getOrElse(i) { refFreqsHz[minOf(i, 4)] * 1000 } / 1000f).coerceAtLeast(1f)
+        val milliHz: Int = freqs.getOrElse(i) { (refFreqsHz[minOf(i, 4)] * 1000f).toInt() }
+        val hz: Float = (milliHz.toFloat() / 1000f).coerceAtLeast(1f)
         val pos = when {
             hz <= refFreqsHz.first() -> 0f
             hz >= refFreqsHz.last() -> (refFreqsHz.size - 1).toFloat()
